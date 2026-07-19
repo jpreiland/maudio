@@ -910,6 +910,12 @@ pub trait DeviceBuilderOps<'a>: AsDeviceBuilder<'a> {
         self
     }
 
+    /// TODO: Document
+    fn periods(&mut self, periods: u32) -> &mut Self {
+        private_device_b::inner(self).periods = periods;
+        self
+    }
+
     /// Sets the desired period size in milliseconds.
     ///
     /// This is an alternative way of specifying the device period size.

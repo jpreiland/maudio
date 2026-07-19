@@ -54,6 +54,12 @@ pub(crate) struct DeviceInner<F: PcmFormat> {
     _format: PhantomData<F>,
 }
 
+pub struct PlaybackTimingInfo {
+    pub hardware_period_frames: u32,
+    pub hardware_periods: u32,
+    pub hardware_buffer_frames: Option<u32>,
+}
+
 impl<F: PcmFormat> Binding for DeviceInner<F> {
     type Raw = *mut sys::ma_device;
 
@@ -288,6 +294,30 @@ impl<F: PcmFormat> Device<F> {
     /// `DeviceStateNotifier` is cheap to clone, and this function can be safely called multiple times
     pub fn get_state_notifier(&self) -> Option<DeviceStateNotifier> {
         self.inner.state_notifier.clone()
+    }
+
+    /// TODO: Document
+    pub fn playback_timing_info(&self) -> PlaybackTimingInfo {
+        PlaybackTimingInfo {
+            hardware_period_frames: self.get_period_size(),
+            hardware_periods: self.get_period_count(),
+            hardware_buffer_frames: self.actual_buffer_size_in_frames(),
+        }
+    }
+
+    /// TODO: Document
+    pub fn get_period_size(&self) -> u32 {
+        device_ffi::ma_device_get_internal_period_size_in_frames(self)
+    }
+
+    /// TODO: Document
+    pub fn get_period_count(&self) -> u32 {
+        device_ffi::ma_device_get_internal_periods(self)
+    }
+
+    /// TODO: Document
+    pub fn actual_buffer_size_in_frames(&self) -> Option<u32> {
+        device_ffi::ma_device_get_actual_buffer_size_in_frames(self)
     }
 }
 
@@ -554,6 +584,57 @@ pub(crate) mod device_ffi {
         };
         MaudioError::check(res)?;
         Ok(volume)
+    }
+
+    // TODO: Document
+    #[inline]
+    pub fn ma_device_get_internal_period_size_in_frames<D: AsDevicePtr + ?Sized>(device: &D) -> u32 {
+        unsafe {
+            let device_ptr = private_device::device_ptr(device);
+            if device_ptr.is_null() {
+                return 0;
+            }
+            (*device_ptr).playback.internalPeriodSizeInFrames as u32
+        }
+    }
+
+    // TODO: Document
+    #[inline]
+    pub fn ma_device_get_internal_periods<D: AsDevicePtr + ?Sized>(device: &D) -> u32 {
+        unsafe {
+            let device_ptr = private_device::device_ptr(device);
+            if device_ptr.is_null() {
+                return 0;
+            }
+            (*device_ptr).playback.internalPeriods as u32
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub fn ma_device_get_actual_buffer_size_in_frames<D: AsDevicePtr + ?Sized>(
+        device: &D
+    ) -> Option<u32> {
+        unsafe {
+            let device_ptr = private_device::device_ptr(device);
+
+            if device_ptr.is_null() {
+                return None;
+            }
+
+            Some(
+                (*device_ptr)
+                    .__bindgen_anon_1
+                    .wasapi
+                    .actualBufferSizeInFramesPlayback as u32
+            )
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    pub fn ma_device_get_actual_buffer_size_in_frames<D: AsDevicePtr + ?Sized>(
+        _device: &D
+    ) -> Option<u32> {
+        None
     }
 
     // Callback: called by miniaudio
