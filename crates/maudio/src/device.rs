@@ -58,6 +58,7 @@ pub struct PlaybackTimingInfo {
     pub hardware_period_frames: u32,
     pub hardware_periods: u32,
     pub hardware_buffer_frames: Option<u32>,
+    pub internal_sample_rate: u32,
 }
 
 impl<F: PcmFormat> Binding for DeviceInner<F> {
@@ -302,6 +303,7 @@ impl<F: PcmFormat> Device<F> {
             hardware_period_frames: self.get_period_size(),
             hardware_periods: self.get_period_count(),
             hardware_buffer_frames: self.actual_buffer_size_in_frames(),
+            internal_sample_rate: self.get_sample_rate(),
         }
     }
 
@@ -313,6 +315,11 @@ impl<F: PcmFormat> Device<F> {
     /// TODO: Document
     pub fn get_period_count(&self) -> u32 {
         device_ffi::ma_device_get_internal_periods(self)
+    }
+
+    /// TODO: Document
+    pub fn get_sample_rate(&self) -> u32 {
+        device_ffi::ma_device_get_sample_rate(self)
     }
 
     /// TODO: Document
@@ -607,6 +614,18 @@ pub(crate) mod device_ffi {
                 return 0;
             }
             (*device_ptr).playback.internalPeriods as u32
+        }
+    }
+
+    // TODO: Document
+    #[inline]
+    pub fn ma_device_get_sample_rate<D: AsDevicePtr + ?Sized>(device: &D) -> u32 {
+        unsafe {
+            let device_ptr = private_device::device_ptr(device);
+            if device_ptr.is_null() {
+                return 0;
+            }
+            (*device_ptr).playback.internalSampleRate
         }
     }
 
